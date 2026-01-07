@@ -1,16 +1,13 @@
 <?php
 
 namespace App\Mail;
-use App\Models\Ticket;
-use Illuminate\Bus\Queueable;
+
 use Illuminate\Mail\Mailable;
-use Illuminate\Queue\SerializesModels;
+use App\Models\Ticket;
 
 class TicketMail extends Mailable
 {
-    use Queueable, SerializesModels;
-
-    public $ticket;
+    public Ticket $ticket;
 
     public function __construct(Ticket $ticket)
     {
@@ -19,8 +16,11 @@ class TicketMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Vé sự kiện của bạn từ TicketBoxX')
+        return $this
+            ->subject('Vé tham dự sự kiện')
             ->view('emails.ticket')
-            ->attach(storage_path('app/' . $this->ticket->pdf_path));
+            ->attach(
+                storage_path('app/public/' . $this->ticket->pdf_path)
+            );
     }
 }

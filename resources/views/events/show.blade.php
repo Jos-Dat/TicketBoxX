@@ -1,42 +1,30 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container">
+<div class="max-w-4xl mx-auto py-8">
 
-    <h1>{{ $event->title }}</h1>
-    <p>{{ $event->description }}</p>
+    {{-- Banner --}}
+    <img src="{{ $event->banner 
+            ? asset('storage/'.$event->banner) 
+            : asset('images/default-event.jpg') }}" class="w-full h-85 object-cover rounded-xl mb-6">
 
-    <h3>Loại vé</h3>
+    <h1 class="text-3xl font-bold mb-2">{{ $event->title }}</h1>
 
-    <form action="{{ route('orders.checkout', $event->id) }}" method="POST">
-        @csrf
+    <p class="text-gray-600 mb-2">
+        📍 {{ $event->location }}
+    </p>
 
-        @foreach($event->ticketTypes as $type)
-            <div class="border p-3 mt-2">
-                <strong>{{ $type->name }}</strong> -
-                {{ number_format($type->price) }} VND
+    <p class="text-gray-600 mb-4">
+        ⏰ {{ $event->start_time->format('d/m/Y H:i') }}
+    </p>
 
-                <input 
-                    type="number" 
-                    name="qty[{{ $type->id }}]" 
-                    min="0" 
-                    max="10" 
-                    value="0" 
-                    class="border p-2 w-20 ml-3"
-                >
-            </div>
-        @endforeach
+    <p class="mb-6">{{ $event->description }}</p>
 
-        @if($event->has_seatmap)
-            <a href="{{ route('events.seatmap',$event->id) }}" class="text-blue-500 underline">
-                Chọn sơ đồ ghế (bắt buộc)
-            </a>
-        @endif
-
-        <button class="bg-blue-600 text-white px-4 py-2 mt-4 rounded">
-            Tiếp tục
-        </button>
-    </form>
+    {{-- CTA --}}
+    <a href="{{ route('events.seatmap', $event->slug) }}"
+        class="inline-block bg-indigo-600 text-white px-6 py-3 rounded-lg">
+        🎟 Chọn ghế & mua vé
+    </a>
 
 </div>
 @endsection

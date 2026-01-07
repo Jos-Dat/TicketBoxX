@@ -1,3 +1,36 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+#svgContainer svg {
+    width: 100%;
+    height: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+#svgContainer {
+    position: relative;
+}
+#svgContainer circle {
+    pointer-events: all;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+    outline: none;
+}
+
+#svgContainer circle:hover {
+    stroke: #000;
+    stroke-width: 2;
+    opacity: 0.85;
+}
+
+.seat-tooltip {
+    position: fixed;
+    background: #111827;
+    color: white;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    pointer-events: none;
+    z-index: 9999;
+    display: none;
+}

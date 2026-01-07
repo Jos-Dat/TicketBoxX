@@ -27,10 +27,9 @@ class DashboardController extends Controller
         $totalTickets = Ticket::whereBetween('created_at', [$from, $to])->count();
 
         // Số check-in trong khoảng ngày
-        $totalCheckins = Ticket::whereNotNull('checked_in_at')
+        $totalCheckins = Ticket::where('is_checked_in', true)
             ->whereBetween('checked_in_at', [$from, $to])
             ->count();
-
         // dữ liệu theo ngày để render biểu đồ
         $labels = [];
         $revenueData = [];
@@ -48,16 +47,16 @@ class DashboardController extends Controller
         }
 
         // Top sự kiện theo doanh thu 
-        $events = Event::with(['orders'])
-            ->get()
-            ->map(function ($event) {
-                $event->revenue = $event->orders->sum('total_amount');
-                return $event;
-            })
-            ->sortByDesc('revenue')
-            ->take(5);
+        $events = Event::select('events.id', 'events.title')
+            ->selectRaw('COALESCE(SUM(orders.total_amount), 0) as revenue')
+            ->leftJoin('orders', 'orders.event_id', '=', 'events.id')
+            ->groupBy('events.id', 'events.title')
+            ->orderByDesc('revenue')
+            ->take(5)
+            ->get();
 
-        return view('admin.dashboard.index', compact(
+
+        return view('admin.dashboard', compact(
             'from',
             'to',
             'totalEvents',
@@ -69,6 +68,33 @@ class DashboardController extends Controller
             'revenueData',
             'ordersData',
             'events'
+        ));
+    }
+    public function event(Event $event)
+    {
+        $totalRevenue = $event->orders()->sum('total_amount');
+
+        $totalTickets = Ticket::whereHas('order', function ($q) use ($event) {
+            $q->where('event_id', $event->id);
+        })->count();
+
+        $checkedIn = Ticket::whereHas('order', function ($q) use ($event) {
+            $q->where('event_id', $event->id);
+        })->where('is_checked_in', true)->count();
+
+        $recentCheckins = Ticket::with('order')
+            ->whereHas('order', fn($q) => $q->where('event_id', $event->id))
+            ->where('is_checked_in', true)
+            ->latest('checked_in_at')
+            ->take(10)
+            ->get();
+
+        return view('admin.events.dashboard', compact(
+            'event',
+            'totalRevenue',
+            'totalTickets',
+            'checkedIn',
+            'recentCheckins'
         ));
     }
 }

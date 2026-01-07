@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 900 600"
+  width="900"
+  height="600"
+  style="background:#f8fafc; font-family:Arial, sans-serif"
+>
+  <!-- STAGE -->
+  <rect x="200" y="30" width="500" height="60" rx="10" fill="#111827"/>
+  <text x="450" y="70" text-anchor="middle" font-size="24" fill="#fff">STAGE</text>
+
+  <!-- VIP -->
+  <g data-section="VIP">
+    <text x="450" y="140" text-anchor="middle" font-size="20" fill="#b91c1c">VIP</text>
+
+    <circle cx="320" cy="180" r="14" id="A1"/>
+    <circle cx="360" cy="180" r="14" id="A2"/>
+    <circle cx="400" cy="180" r="14" id="A3"/>
+    <circle cx="440" cy="180" r="14" id="A4"/>
+    <circle cx="480" cy="180" r="14" id="A5"/>
+    <circle cx="520" cy="180" r="14" id="A6"/>
+
+    <circle cx="320" cy="220" r="14" id="B1"/>
+    <circle cx="360" cy="220" r="14" id="B2"/>
+    <circle cx="400" cy="220" r="14" id="B3"/>
+    <circle cx="440" cy="220" r="14" id="B4"/>
+    <circle cx="480" cy="220" r="14" id="B5"/>
+    <circle cx="520" cy="220" r="14" id="B6"/>
+  </g>
+
+  <!-- STANDARD -->
+  <g data-section="STANDARD">
+    <text x="450" y="300" text-anchor="middle" font-size="20" fill="#0369a1">STANDARD</text>
+
+    <circle cx="260" cy="340" r="12" id="C1"/>
+    <circle cx="300" cy="340" r="12" id="C2"/>
+    <circle cx="340" cy="340" r="12" id="C3"/>
+    <circle cx="380" cy="340" r="12" id="C4"/>
+    <circle cx="420" cy="340" r="12" id="C5"/>
+    <circle cx="460" cy="340" r="12" id="C6"/>
+    <circle cx="500" cy="340" r="12" id="C7"/>
+    <circle cx="540" cy="340" r="12" id="C8"/>
+  </g>
+
+</svg>

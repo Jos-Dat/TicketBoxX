@@ -1,14 +1,9 @@
 <?php
 
 namespace Database\Seeders;
-
-use App\Models\Event;
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Database\Seeders\AdminSeeder;
-use Database\Seeders\DemoEventsSeeder;
-
 
 
 use function Symfony\Component\Translation\t;
@@ -24,8 +19,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             AdminSeeder::class,
-            SeatTemplateSeeder::class,
         ]);
-        $this->call(DemoEventsSeeder::class);
     }
 }

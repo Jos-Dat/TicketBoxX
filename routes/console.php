@@ -1,8 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use App\Console\Commands\ReleaseExpiredSeats;
 use Illuminate\Support\Facades\Artisan;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+
+Artisan::command('seats:release-holds', function () {
+    $this->call(ReleaseExpiredSeats::class);
+})->purpose('Release expired seat holds and broadcast realtime');

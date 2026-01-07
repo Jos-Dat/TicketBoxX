@@ -1,123 +1,99 @@
 <?php
-
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\EventController;
-use App\Http\Controllers\SeatController;
-use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\RegistrationAdminController;
-use App\Http\Controllers\Admin\SeatAdminController;
 use App\Http\Controllers\Admin\SettingsAdminController;
 use App\Http\Controllers\Admin\UserAdminController;
 use App\Http\Controllers\Admin\CheckinAdminController;
-use App\Http\Controllers\Admin\TicketTypeAdminController;
-use App\Http\Controllers\Admin\SeatMapController;
-use App\Http\Controllers\Admin\SeatTemplateController;
+use App\Http\Controllers\Admin\SeatMapController; 
+use App\Http\Controllers\Api\SeatApiController;
+use App\Http\Controllers\Api\CheckoutController;
+use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\CheckinController;
 
 
-// Public
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
-// events listing / show are already in your project
+
+Route::middleware('auth', 'verified')->group(function () {
+    Route::post('/events/{event}/seats/{seatId}/hold', [SeatApiController::class, 'hold']);
+    Route::post('/events/{event}/seats/{seatId}/release', [SeatApiController::class, 'release']);
+    
+    Route::post('/events/{event}/checkout', [CheckoutController::class, 'checkout'])->name('checkout.api');
+    Route::get('/orders/{order}/confirm', [OrderController::class, 'confirm'])->name('orders.confirm');
+ 
+    Route::post('/orders/{order}/confirm', [OrderController::class, 'confirmSubmit'])->name('orders.confirm.submit');
+
+    Route::get('/orders/{order}/pay', [OrderController::class, 'pay'])->name('orders.pay');
+
+    Route::get('/', [EventController::class, 'index'])->name('events.index');
+    
+
+    Route::post('/logout', function () {
+    Auth::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+    return redirect('/');
+})->middleware('auth');
+});
+Route::get('/vnpay-return', [PaymentController::class, 'vnpayReturn']);
+Route::get('/orders/{order}/success', [OrderController::class, 'success'])->name('orders.success');
+Route::get('/orders/{order}', [OrderController::class, 'show']) ->name('orders.show');
+
+Route::get('/', [EventController::class, 'index']) ->name('events.index');
+
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
 Route::get('/events/{slug}', [EventController::class, 'show'])->name('events.show');
-Route::get('/events/{id}/seatmap', [EventController::class, 'seatmap'])->name('events.seatmap');
+Route::get('/events/{slug}/seatmap', [EventController::class, 'seatmap'])->name('events.seatmap');
 
-// seat lock/unlock (AJAX)
-Route::post('/seats/lock', [SeatController::class, 'lock'])->name('seats.lock');
-Route::post('/seats/unlock', [SeatController::class, 'unlock'])->name('seats.unlock');
-Route::get('/events/{event}/checkout', [OrderController::class, 'checkout'])->name('orders.checkout');
-// Checkout (user pressed "Buy" on event page and selected tickets/seats)
-Route::post('/events/{event}/checkout', [OrderController::class, 'checkout'])->name('orders.checkout');
+// Seat realtime
+Route::post('/seats/lock', [SeatApiController::class, 'lock'])->name('seats.lock');
+Route::post('/seats/unlock', [SeatApiController::class, 'unlock'])->name('seats.unlock');
 
-// Create order -> redirect to payment
-Route::post('/orders/create', [OrderController::class, 'create'])->name('orders.create');
-
-// Order success (after payment or mock)
-Route::get('/orders/{order}/success', [OrderController::class, 'success'])->name('orders.success');
-
-// Payment start & callbacks
-Route::post('/payment/{order}/start', [PaymentController::class, 'start'])->name('payment.start');
-Route::post('/payment/momo/notify', [PaymentController::class, 'momoNotify'])->name('payment.momo_notify');
-Route::get('/payment/vnpay/return', [PaymentController::class, 'vnpayReturn'])->name('payment.vnpay_return');
-
-// download ticket file
-Route::get('/tickets/{ticket}/download', function ($ticketId) {
-    $ticket = \App\Models\Ticket::findOrFail($ticketId);
-    if (!Storage::exists($ticket->pdf_path)) abort(404);
-    return response()->download(storage_path('app/' . $ticket->pdf_path));
-})->name('tickets.download');
-
-
-// registration
-Route::get('/events/{id}/register', [RegistrationController::class, 'create'])->name('registrations.create');
-Route::post('/events/{id}/register', [RegistrationController::class, 'store'])->name('registrations.store');
-Route::get('/registrations/success/{ticket}', [RegistrationController::class, 'success'])->name('registrations.success');
-
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->name('dashboard');
+Route::middleware(['auth', 'staff_or_admin'])
+    ->prefix('staff')
+    ->group(function () {
+        Route::get('/checkin', [CheckinController::class, 'index'])->name('staff.checkin');
+        Route::post('/checkin/verify', [CheckinController::class, 'verify'])->name('staff.checkin.verify');
+    });
 
 // Admin routes
-Route::middleware(['web', 'auth', 'is_admin'])
+Route::middleware(['web', 'auth', 'staff_or_admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
 
         // Dashboard
-        Route::get('/dashboard', [AdminController::class, 'dashboard'])
+        Route::get('/dashboard', [DashboardController::class, 'index'])
             ->name('dashboard');
-
-        // Events CRUD
         Route::resource('events', EventAdminController::class);
-    // template CRUD
-    Route::get('templates', [SeatTemplateController::class, 'index'])->name('templates.index');
-    Route::get('templates/create', [SeatTemplateController::class, 'create'])->name('templates.create');
-    Route::post('templates', [SeatTemplateController::class, 'store'])->name('templates.store');
-    Route::get('templates/{template}', [SeatTemplateController::class, 'show'])->name('templates.show');
+        Route::get('/events/{event}/dashboard',[DashboardController::class, 'event'])->name('events.dashboard');
 
-    Route::get('templates/{template}/areas', [SeatTemplateController::class, 'areas'])->name('templates.areas');
+    // Route::get('/registrations', [RegistrationAdminController::class, 'index'])
+    //         ->name('registrations.index');
+    //     Route::get('/registrations/{registration}', [RegistrationAdminController::class, 'show'])
+    //         ->name('registrations.show');
+    // upload SVG
+    Route::prefix('events/{event}')->group(function () {
+        Route::get('/seatmap', [SeatMapController::class, 'index'])
+            ->name('seatmap.index');
 
+        Route::get('/seatmap/upload', [SeatMapController::class, 'uploadForm'])
+            ->name('seatmap.uploadForm');
 
-    // apply template to event (POST)
-    Route::post('templates/{template}/apply/{event}', [SeatTemplateController::class, 'applyToEvent'])
-        ->name('templates.apply');
+        Route::post('/seatmap/upload', [SeatMapController::class, 'upload'])
+            ->name('seatmap.upload');
 
+        Route::post('/seatmap/parse', [SeatMapController::class, 'parse'])
+            ->name('seatmap.parse');
 
-    // Registration
-    Route::get('/registrations', [RegistrationAdminController::class, 'index'])
-            ->name('registrations.index');
-        Route::get('/registrations/{registration}', [RegistrationAdminController::class, 'show'])
-            ->name('registrations.show');
-            
-
-    Route::prefix('events/{event}/ticket-types')->group(function () {
-
-        Route::get('/', [TicketTypeAdminController::class, 'index'])->name('tickettypes.index');
-
-        Route::get('/create', [TicketTypeAdminController::class, 'create']) ->name('tickettypes.create');
-
-        Route::post('/', [TicketTypeAdminController::class, 'store'])->name('tickettypes.store');
-        Route::get('/{ticketType}/edit', [TicketTypeAdminController::class, 'edit'])->name('tickettypes.edit');
-
-        Route::put('/{ticketType}', [TicketTypeAdminController::class, 'update'])->name('tickettypes.update');
-
-        Route::delete('/{ticketType}', [TicketTypeAdminController::class, 'destroy'])->name('tickettypes.destroy');
+        Route::post('/seatmap/sections/{section}/price',[SeatMapController::class, 'updateSectionPrice'])->name('seatmap.updateSectionPrice');
     });
-    Route::get('/events/{event}/seats', [SeatAdminController::class, 'index'])->name('seats.index');
-    Route::get('/events/{event}/seats/create', [SeatAdminController::class, 'create'])->name('seats.create');
 
-    Route::post('/events/{event}/seats/import', [SeatAdminController::class, 'import'])->name('seats.import');
-
-
-
-    // Users
-    Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
+        // Users
+        Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UserAdminController::class, 'create'])->name('users.create');
         Route::post('/users', [UserAdminController::class, 'store'])->name('users.store');
         Route::get('/users/{user}/edit', [UserAdminController::class, 'edit'])->name('users.edit');
@@ -133,45 +109,9 @@ Route::middleware(['web', 'auth', 'is_admin'])
         Route::get('/checkin', [CheckinAdminController::class, 'index'])->name('checkin.index');
         Route::post('/checkin/{ticket}', [CheckinAdminController::class, 'xacnhanCheckin'])->name('checkin.xacnhan');
     });
-
-
-
-
-
-// seat AJAX
-Route::post('/seats/lock', [SeatController::class, 'lock'])->name('seats.lock');
-Route::post('/seats/unlock', [SeatController::class, 'unlock'])->name('seats.unlock');
-
-
-// // staff checkin API
-// Route::post('/api/checkin', function (\Illuminate\Http\Request $req) {
-//     $qr = $req->get('qr');
-//     $ticket = \App\Models\Ticket::where('qr_code', $qr)->first();
-//     if (!$ticket) return response()->json(['ok' => false, 'msg' => 'Vé không hợp lệ'], 404);
-//     if ($ticket->checked_in_at) {
-//         \App\Models\StaffLog::create([
-//             'staff_id' => auth()->id() ?? null,
-//             'ticket_id' => $ticket->id,
-//             'scanned_at' => now(),
-//             'status' => 'duplicate',
-//             'raw_qr' => $qr,
-//         ]);
-//         return response()->json(['ok' => false, 'msg' => 'Vé đã check-in'], 409);
-//     }
-//     $ticket->checked_in_at = now();
-//     $ticket->save();
-//     \App\Models\StaffLog::create([
-//         'staff_id' => auth()->id() ?? null,
-//         'ticket_id' => $ticket->id,
-//         'scanned_at' => now(),
-//         'status' => 'success',
-//         'raw_qr' => $qr,
-//     ]);
-//     return response()->json(['ok' => true, 'msg' => 'Check-in thành công']);
-// })->name('api.checkin');
+    
 // payment
 Route::get('/orders/{order}/pay', [PaymentController::class, 'start'])->name('payment.start');
-Route::post('/payment/momo/notify', [PaymentController::class, 'momoNotify'])->name('payment.momo_notify');
 Route::get('/payment/vnpay/return', [PaymentController::class, 'vnpayReturn'])->name('payment.vnpay_return');
 
 require __DIR__.'/auth.php';

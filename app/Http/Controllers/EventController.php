@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\EventSeat;
 use Illuminate\Http\Request;  
+use App\Models\Seat;
 class EventController extends Controller
 {
     public function index(Request $request) // hiển thị danh sách sự kiện
@@ -30,25 +31,17 @@ class EventController extends Controller
             ? $event->seats()->orderBy('seat_code')->get()
             : collect();
 
-        return view('events.show', compact('event','seats'));
+        return view('events.show', compact('event'));
     }
 
-    public function seatmap($eventId) // hiển thị sơ đồ chỗ ngồi
+    public function seatmap($slug)
     {
-        $event = EventSeat::findOrFail($eventId);
-        // Lấy toàn bộ ghế của sự kiện
-        $seats = \App\Models\EventSeat::where('event_id', $eventId)
-            ->with('ticketType')
-            ->orderBy('row')
-            ->orderBy('col')
-            ->get();
-        // gom ghế theo từng hàng
-        $rows = [];
-        foreach ($seats as $seat) {
-            $rows[$seat->row][] = $seat;
-        }
+        $event = Event::where('slug', $slug)->with('seats')
+            ->firstOrFail();
+            
+        abort_if(!$event->has_seatmap, 404);
 
-        return view('events.seatmap', compact('event', 'rows'));
+        return view('events.seatmap', compact('event'));
     }
 
     public function checkout(Request $request, $id) // trang thanh toán
@@ -59,52 +52,6 @@ class EventController extends Controller
             $seat = $event->seats()->find($request->seat_id);
         
         }
-
         return view('events.checkout', compact('event', 'seat'));
-    }
-
-    public function create()
-    {
-        return view('events.create');
-    }
-
-    public function store(Request $request)
-    {
-        $validatedData = $request->validate([
-            'name' => 'required|string|max:255',
-            'date' => 'required|date',
-            'location' => 'required|string|max:255',
-            'description' => 'nullable|string',
-        ]);
-
-        Event::create($validatedData);
-        return redirect()->route('events.index')->with('success', 'Event created successfully.');
-    }
-
-    public function edit($id)
-    {
-        $event = Event::findOrFail($id);
-        return view('events.edit', compact('event'));
-    }
-
-    public function update(Request $request, $id)
-    {
-        $validatedData = $request->validate([
-            'name' => 'required|string|max:255',
-            'date' => 'required|date',
-            'location' => 'required|string|max:255',
-            'description' => 'nullable|string',
-        ]);
-
-        $event = Event::findOrFail($id);
-        $event->update($validatedData);
-        return redirect()->route('events.index')->with('success', 'Event updated successfully.');
-    }
-
-    public function destroy($id)
-    {
-        $event = Event::findOrFail($id);
-        $event->delete();
-        return redirect()->route('events.index')->with('success', 'Event deleted successfully.');
     }
 }

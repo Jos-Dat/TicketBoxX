@@ -2,12 +2,36 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-
+    <meta name="csrf-token" content="{{ csrf_token() }}">  
     <title>TicketBoxX - @yield('title')</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+              extend: {
+                boxShadow: {
+                  soft: '0 10px 25px rgba(0,0,0,.08)',
+                }
+              }
+            }
+          }
+    </script>
+    
+    @csrf
 </head>
+<script>
+    window.addEventListener('beforeunload', () => {
+      if (!{{ auth()->check() ? 'true' : 'false' }}) {
+        localStorage.removeItem('selected_seats')
+      }
+    })
+  </script>
 
 <body class="bg-gray-50">
 
@@ -29,7 +53,7 @@
                         👋 Xin chào, {{ auth()->user()->name }}
                     </span>
 
-                    <form action="/logout" method="POST">
+                    <form action="/logout" method="POST" onsubmit="handleLogout()">
                         @csrf
                         <button class="px-3 py-1 rounded bg-red-100 text-red-600 hover:bg-red-200">
                             Đăng xuất
@@ -78,6 +102,7 @@
             © {{ date('Y') }} TicketBoxX – All rights reserved.
         </div>
     </footer>
-
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+        </script>
 </body>
 </html>

@@ -34,5 +34,14 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'vnpay' => [
+        'url'         => env('VNPAY_URL'),
+        'tmn_code'    => env('VNPAY_TMN_CODE'),
+        'hash_secret' => env('VNPAY_HASH_SECRET'),
+        'return_url'  => env('VNP_RETURN_URL'),
+    ],
+    
+    'checkin_url' => env('CHECKIN_URL'),
+
 
 ];

@@ -3,115 +3,114 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use Illuminate\Http\Request;
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\EventSeat;
-use App\Jobs\GenerateTicketPdfJob;
-
+use App\Models\Seat;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
 class OrderController extends Controller
 {
-    public function checkout(Request $request, $eventId)
+    public function pay(Order $order)
     {
-        // Xử lý logic checkout ở đây
-        $event = Event::findOrFail($eventId);
-        $seatIds = $request->input('seat_ids', []);
-        if (is_string($seatIds)) {
-            $seatIds = json_decode($seatIds, true) ?? [];
-        }
+        // bảo mật: chỉ chủ đơn mới được trả tiền
+        abort_if($order->user_id !== auth()->id(), 403);
+        // không cho trả tiền đơn hết hạn / đã trả
+        abort_if(
+            $order->status !== 'pending' ||
+                ($order->expires_at && $order->expires_at->isPast()),
+            410,
+            'Order expired or invalid'
+        );
 
-        $items = [];
-        foreach ($seatIds as $seatId) {
-            $seat = EventSeat::where('event_id', $eventId)
-                ->where('id', $seatId)
-                ->where('status', 'available')
-                ->first();
-            if (!$seat) continue;
-
-            $price = optional($seat->ticketType)->price ?? $seat->price ?? 0;
-            $items[] = [
-                'seat_id' => $seat->id,
-                'ticket_type_id' => $seat->ticket_type_id,
-                'price' => $price,
-                'seat_code' => $seat->seat_code,
-            ];
-        }
-        if (empty($items)) {
-            return back()->with('error', 'Không có ghế hợp lệ');
-        }
-
-        $total = array_sum(array_column($items, 'price'));
-        return view('orders.checkout', compact('event', 'items', 'total'));
+        return view('orders.pay', compact('order'));
     }
 
-    public function create(Request $request)
+    public function placeOrder(Request $request, Event $event)
     {
-        // Xử lý logic tạo đơn hàng ở đây
         $request->validate([
-            'event_id' => 'required|integer',
-            'user_name' => 'required|string|max:191',
-            'user_email' => 'required|email',
-            'payment_method' => 'required|string',
-            
+            'seats' => 'required|array|min:1',
+            'seats.*' => 'string',
         ]);
 
-        $items = $request->input('items', []); // mảng các item
-        if (empty($items)) {
-            return back()->with('error', 'Không có vé nào được chọn');
-        }
+        DB::transaction(function () use ($request, $event, &$order) {
 
-        DB::beginTransaction();
-        try {
+            // LẤY GHẾ TỪ DB
+            $seats = Seat::where('event_id', $event->id)
+                ->whereIn('seat_code', $request->seats)
+                ->where('status', 'available')
+                ->lockForUpdate()
+                ->get();
+
+            if ($seats->count() !== count($request->seats)) {
+                abort(400, 'Ghế không hợp lệ');
+            }
+            // TÍNH TỔNG TIỀN 
+            $totalAmount = $seats->sum('price');
+            // TẠO ORDER
             $order = Order::create([
-                'event_id' => $request->event_id,
-                'user_id' => Auth::id() ?? null,
-                'total_amount' => floatval($request->total_amount),
+                'user_id' => auth()->id(),
+                'event_id' => $event->id,
+                'buyer_name' => $request->name,
+                'buyer_email' => $request->email,
+                'total_amount' => $totalAmount,
                 'status' => 'pending',
-                'payment_method' => $request->payment_method,
+                'expires_at' => now()->addMinutes(15),
             ]);
 
-            foreach ($items as $it) {
-
-                // khoá ghế nếu có
-                EventSeat::where('id', $it['seat_id'])->update(['status' => 'booked']);
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'ticket_type_id' => $it['ticket_type_id'],
-                    'seat_id' => $it['seat_id'] ?? null,
-                    'price' => floatval($it['price']),
-                    'quantity' => 1,
+            // TẠO ORDER ITEMS
+            foreach ($seats as $seat) {
+                $order->items()->create([
+                    'seat_id' => $seat->id,
+                    'price' => $seat->price,
                 ]);
+
+                // giữ ghế
+                $seat->update(['status' => 'reserved']);
             }
+        });
 
-            DB::commit();
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            return back()->with('error', 'Không thể tạo đơn hàng: ' . $e->getMessage());
-        }
-
-        // nếu phương thức thanh toán là mock (thử nghiệm) thì đánh dấu đơn hàng là đã thanh toán ngay
-        if ($request->payment_method === 'mock') {
-            $order->status = 'paid';
-            $order->payment_method = 'mock';
-            $order->payment_reference = 'MOCK-' . now()->timestamp;
-            $order->save();
-            // Tạo vé và gửi email 
-            GenerateTicketPdfJob::dispatch($order);
-
-            return redirect()->route('orders.success', ['order' => $order->id])
-                ->with('success', 'Thanh toán mock thành công. Vé đang được tạo và gửi qua email.');
-        }
-
-        // Chuyển đến trang thanh toán
-        return redirect()->route('payment.start', ['order' => $order->id, 'method' => $request->payment_method]);
+        return redirect()->route('payment.start', $order);
     }
-    
-
-    public function success(Order $orderId)
+    public function confirm(Order $order)
     {
-        // Xử lý logic sau khi đơn hàng thành công ở đây
-        $order = Order::with('tickets')->findOrFail($orderId);
+        // bảo mật
+        abort_if($order->user_id !== auth()->id(), 403);
 
+        // load event + items + seat
+        $order->load(['event', 'items.seat']);
+
+        return view('orders.confirm', [
+            'order' => $order,
+            'event' => $order->event,
+            'items' => $order->items,
+            'total' => $order->total_amount,
+        ]);
+    }
+
+
+    public function confirmSubmit(Request $request, Order $order)
+    {
+        abort_if($order->user_id !== auth()->id(), 403);
+        abort_if($order->status !== 'pending', 409);
+
+        $request->validate([
+            'buyer_name'  => 'required|string|max:255',
+            'buyer_email' => 'required|email',
+        ]);
+
+        $order->update([
+            'buyer_name'  => $request->buyer_name,
+            'buyer_email' => $request->buyer_email,
+        ]);
+
+        return redirect()->route('payment.start', $order);
+    }
+
+    public function success(Order $order)
+    {
+        abort_if($order->status !== 'paid', 404);
         return view('orders.success', compact('order'));
+    }
+    public function show(Order $order)
+    {
+        abort_if($order->user_id !== auth()->id(), 403);
+        return view('orders.show', compact('order'));
     }
 }

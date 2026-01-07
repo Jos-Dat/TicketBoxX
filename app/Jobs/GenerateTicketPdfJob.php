@@ -1,72 +1,61 @@
 <?php
 
 namespace App\Jobs;
-use App\Models\Order;
+
 use App\Models\Ticket;
+use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Str;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
-use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\TicketMail;
+use Barryvdh\DomPDF\Facade\Pdf;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 
 class GenerateTicketPdfJob implements ShouldQueue
 {
-    use Queueable, InteractsWithQueue, SerializesModels;
-    protected Order $order;
-    /**
-     * Create a new job instance.
-     */
-        public function __construct(Order $order)
-        {
-            $this->order = $order;
-        }
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-        /**
-         * Execute the job.
-         */
-    public function handle()
+    public int $ticketId;
+
+    public function __construct(int $ticketId)
     {
-        $order = Order::with('items.ticketType', 'items')->find($this->order->id);
+        $this->ticketId = $ticketId;
+    }
 
-        foreach ($order->items as $item) {
-            // tạo vé theo số lượng
-            for ($i = 0; $i < $item->quantity; $i++) {
-                $qrCodeString = 'TKT-' . strtoupper(Str::random(10)) . '-' . $order->id . '-' . time();
+    public function handle(): void
+    {
+        $ticket = Ticket::with(['order.event', 'seat'])
+            ->findOrFail($this->ticketId);
 
-                $ticket = Ticket::create([
-                    'order_id' => $order->id,
-                    'ticket_type_id' => $item->ticket_type_id,
-                    'seat_id' => $item->seat_id ?? null,
-                    'user_name' => $order->user->name ?? $order->user_name ?? 'Khách',
-                    'user_email' => $order->user->email ?? $order->user_email ?? '',
-                    'qr_code' => $qrCodeString,
-                ]);
+        $checkinUrl = config('services.checkin_url')
+            . '/checkin/' . $ticket->qr_code;
 
-                $qr = base64_encode(QrCode::format('png')->size(300)->generate($qrCodeString));
-                // tạo PDF
-                $pdf = PDF::loadView('pdf.ticket', [
-                    'event' => $order->event,
-                    'ticket' => $ticket,
-                    'qr' => $qr,
-                ]);
+        $renderer = new ImageRenderer(
+            new RendererStyle(250),
+            new SvgImageBackEnd()
+        );
 
-                $path = "tickets/{$ticket->id}_{$ticket->qr_code}.pdf";
-                Storage::put($path, $pdf->output());
+        $writer = new Writer($renderer);
 
-                // cập nhật đường dẫn file pdf
-                $ticket->pdf_path = $path;
-                $ticket->save();
+        $qrSvg = $writer->writeString($checkinUrl);
 
-                // gửi email
-                Mail::to($ticket->user_email)->send(new TicketMail($ticket));
-            }
-        }
+        $qrSvgBase64 = base64_encode($qrSvg);
 
-        return true;
+        $pdf = Pdf::loadView('pdf.ticket', [
+            'ticket' => $ticket,
+            'qrSvg'  => $qrSvgBase64,
+        ]);
+
+        $path = 'tickets/ticket_' . $ticket->id . '.pdf';
+
+        Storage::disk('public')->put($path, $pdf->output());
+
+        $ticket->update([
+            'pdf_path' => $path,
+        ]);
     }
 }

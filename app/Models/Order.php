@@ -16,15 +16,20 @@ class Order extends Model
     protected $fillable = [
         'user_id',
         'event_id',
+        'buyer_name',
+        'buyer_email',
         'total_amount',
         'status',
+        'expires_at',
         'payment_method',
         'payment_reference'
     ];
+    protected $casts = ['expires_at' => 'datetime',];
+    
     public function items(){
         return $this->hasMany(OrderItem::class);
     }
-    public function tickes(){
+    public function tickets(){
         return $this->hasMany(Ticket::class);
     }
     public function event(){

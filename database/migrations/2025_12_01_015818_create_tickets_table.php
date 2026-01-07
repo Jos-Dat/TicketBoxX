@@ -1,9 +1,7 @@
 <?php
-
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
 return new class extends Migration
 {
     /**
@@ -14,8 +12,7 @@ return new class extends Migration
         Schema::create('tickets', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('ticket_type_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('seat_id')->nullable()->constrained('event_seats')->nullOnDelete();
+            $table->foreignId('seat_id')->nullable()->constrained('seats')->nullOnDelete();
             $table->string('user_name');
             $table->string('user_email');
             $table->string('qr_code')->unique();
@@ -24,7 +21,6 @@ return new class extends Migration
             $table->timestamps();
         });
     }
-
     /**
      * Reverse the migrations.
      */

@@ -3,14 +3,34 @@
 
 @section('content')
 
-<div class="max-w-7xl mx-auto">
+<div class="max-w-6xl mx-auto">
 
-    {{-- Banner --}}
-    <div class="mb-10">
-        <img src="/images/client-banner.jpg"
-             class="w-full h-64 object-cover rounded-xl shadow-lg"
-             alt="Event Banner">
-    </div>
+  {{-- Banner --}}
+    <div class="relative w-full max-w-6xl mx-auto mb-6 h-[220px] md:h-[300px] rounded-xl overflow-hidden shadow-lg">
+    
+        {{-- Video --}}
+        <video class="absolute inset-0 w-full h-full object-cover" autoplay muted loop playsinline>
+            <source src="{{ asset('storage/video/Events Company Video Teaser.mp4') }}" type="video/mp4">
+            Trình duyệt của bạn không hỗ trợ video.
+        </video>
+    
+       {{-- Overlay gradient --}}
+        <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-black/20 to-transparent">
+            </div>
+    
+        {{-- Nội dung (tuỳ chọn) --}}
+        <div class="relative z-10 flex items-center h-full px-6 md:px-10">
+            <div class="text-white max-w-xl">
+                <h1 class="text-2xl md:text-4xl font-bold mb-2">
+                    Sự kiện nổi bật
+                </h1>
+                <p class="text-sm md:text-base text-white/90">
+                    Khám phá các sự kiện âm nhạc, giải trí và hội nghị hàng đầu
+                </p>
+            </div>
+        </div>
+    
+    </div>    
 
     {{-- Tìm kiếm --}}
     <form method="GET" class="mb-10 bg-white shadow p-6 rounded-xl flex gap-4 items-center">

@@ -1,97 +1,120 @@
 @extends('layouts.admin')
 
 @section('content')
-<div class="p-6">
+<div class="p-6 space-y-6">
 
-    {{-- Filter ngày --}}
-    <form class="mb-6 flex gap-4" method="GET">
-        <div>
-            <label>Từ ngày</label>
-            <input type="date" name="from_date" value="{{ request('from_date', $from->format('d/m/Y')) }}"
-                   class="border rounded px-2 py-1">
-        </div>
-        <div>
-            <label>Đến ngày</label>
-            <input type="date" name="to_date" value="{{ request('to_date', $to->format('d/m/Y')) }}"
-                   class="border rounded px-2 py-1">
-        </div>
-        <button class="bg-blue-600 text-white px-4 py-2 rounded">Lọc</button>
-    </form>
+    {{-- HEADER --}}
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold">📊 Dashboard</h1>
 
-    {{-- Cards --}}
-    <div class="grid grid-cols-4 gap-4 mb-6">
-        <div class="bg-white shadow p-4 rounded">
-            <p class="text-gray-500">Tổng doanh thu</p>
-            <h2 class="text-2xl font-bold">{{ number_format($totalRevenue) }}đ</h2>
+        <form method="GET" class="flex items-center gap-2">
+            <input type="date" name="from" value="{{ $from->format('Y-m-d') }}" class="border rounded px-3 py-1">
+            <input type="date" name="to" value="{{ $to->format('Y-m-d') }}" class="border rounded px-3 py-1">
+            <button class="bg-blue-600 text-white px-4 py-1 rounded">
+                Lọc
+            </button>
+        </form>
+    </div>
+
+    {{-- KPI --}}
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div class="bg-white p-4 rounded shadow">
+            <p class="text-sm text-gray-500">Sự kiện</p>
+            <p class="text-2xl font-bold">{{ $totalEvents }}</p>
         </div>
 
-        <div class="bg-white shadow p-4 rounded">
-            <p class="text-gray-500">Tổng đơn</p>
-            <h2 class="text-2xl font-bold">{{ $totalOrders }}</h2>
+        <div class="bg-white p-4 rounded shadow">
+            <p class="text-sm text-gray-500">Đơn hàng</p>
+            <p class="text-2xl font-bold">{{ $totalOrders }}</p>
         </div>
 
-        <div class="bg-white shadow p-4 rounded">
-            <p class="text-gray-500">Vé đã bán</p>
-            <h2 class="text-2xl font-bold">{{ $totalTickets }}</h2>
+        <div class="bg-white p-4 rounded shadow">
+            <p class="text-sm text-gray-500">Doanh thu</p>
+            <p class="text-2xl font-bold text-green-600">
+                {{ number_format($totalRevenue) }} đ
+            </p>
         </div>
 
-        <div class="bg-white shadow p-4 rounded">
-            <p class="text-gray-500">Check-in</p>
-            <h2 class="text-2xl font-bold">{{ $totalCheckin }}</h2>
+        <div class="bg-white p-4 rounded shadow">
+            <p class="text-sm text-gray-500">Vé bán</p>
+            <p class="text-2xl font-bold">{{ $totalTickets }}</p>
+        </div>
+
+        <div class="bg-white p-4 rounded shadow">
+            <p class="text-sm text-gray-500">Check-in</p>
+            <p class="text-2xl font-bold text-indigo-600" id="checkin-count">
+                {{ $totalCheckins }}
+            </p>
         </div>
     </div>
 
-    {{--Top events --}}
-    <div class="bg-white p-4 shadow rounded mb-6">
-        <h3 class="font-bold text-xl mb-3">Top Sự Kiện</h3>
-        <table class="w-full">
+    {{-- CHART --}}
+    <div class="bg-white p-3 rounded shadow">
+        <h2 class="font-semibold mb-4">📈 Doanh thu & đơn hàng</h2>
+        <canvas id="chart" height="100"></canvas>
+    </div>
+
+    {{-- TOP EVENTS --}}
+    <div class="bg-white p-6 rounded shadow">
+        <h2 class="font-semibold mb-4">🔥 Top sự kiện</h2>
+
+        <table class="w-full text-sm">
             <thead>
                 <tr class="border-b">
-                    <th class="text-left p-2">Tên sự kiện</th>
-                    <th class="text-left p-2">Số đơn</th>
+                    <th class="text-left py-2">Sự kiện</th>
+                    <th class="text-right py-2">Doanh thu</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ($topEvents as $ev)
+                @foreach($events as $event)
                 <tr class="border-b">
-                    <td class="p-2">{{ $ev->name }}</td>
-                    <td class="p-2">{{ $ev->orders_count }}</td>
+                    <td class="py-2">
+                        <a href="{{ route('admin.events.dashboard', $event->id) }}" class="text-blue-600 hover:underline font-medium">
+                            {{ $event->title }}
+                        </a>
+                    </td>                    
+                    <td class="py-2 text-right font-semibold">
+                        {{ number_format($event->revenue) }} đ
+                    </td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
 
-    {{-- Chart --}}
-    <div class="bg-white p-4 shadow rounded">
-        <h3 class="font-bold text-xl mb-3">Biểu đồ doanh thu</h3>
-
-        <canvas id="revenueChart" height="100"></canvas>
-    </div>
 </div>
 
-{{-- ChartJS --}}
+{{-- CHART.JS --}}
+<div class = "p"> 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <script>
-    let ctx = document.getElementById('revenueChart').getContext('2d');
+    const ctx = document.getElementById('chart');
 
-    let chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: @json($chartData->pluck('date')),
-            datasets: [{
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: @json($labels),
+        datasets: [
+            {
                 label: 'Doanh thu',
-                data: @json($chartData->pluck('total')),
-                tension: 0.3
-            }]
-        }
-    });
-
-    // Realtime (10s)
-    setInterval(() => {
-        location.reload();
-    }, 10000);
+                data: @json($revenueData),
+                borderColor: '#22c55e',
+                tension: 0.4
+            },
+            {
+                label: 'Đơn hàng',
+                data: @json($ordersData),
+                borderColor: '#3b82f6',
+                tension: 0.4
+            }
+        ]
+    }
+});
 </script>
+</div>
+
+{{-- REALTIME CHECK-IN --}}
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo/dist/echo.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pusher-js/dist/web/pusher.min.js"></script>
 
 @endsection

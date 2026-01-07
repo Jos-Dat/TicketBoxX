@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
-use App\Models\SeatMapTemplate;
+use App\Models\Seat;
+use App\Models\Section;
 use Illuminate\Http\Request;
 use Illuminate\Support\str;
 use Svg\Tag\Rect;
@@ -26,24 +27,16 @@ class EventAdminController extends Controller
         if ($request->status) {
             $query->where('status', $request->status);
         }
-
-
         $events = $query->paginate(10);
-       
-
-
         return view('admin.events.index', compact('events'));
     }
-
     /**
      * Show the form for creating a new resource.
      */
     public function create()
     {
-
         $event = new Event();
-        $templates = SeatmapTemplate::all();
-        return view('admin.events.form', compact('event', 'templates'));
+        return view('admin.events.form', compact('event'));
     }
 
     /**
@@ -51,49 +44,25 @@ class EventAdminController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'title' => 'required',
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'location' => 'required|string|max:255',
+            'status' => 'required|in:draft,published',
             'start_time' => 'required|date',
-            'end_time' => 'required|date',
+            'end_time' => 'required|date|after:start_time',
+            'capacity' => 'nullable|integer|min:1',
+            'banner' => 'nullable|image',
         ]);
-        $slug = $request->slug? : Str::slug($request->title). '-'. time();
-        $event = Event::create([
-            'title' => $request->title,
-            'slug' => $slug,
-            'description' => $request->description,
-            'has_seatmap' => $request->has_seatmap ? true : false,
-            'capacity' => $request->capacity,
-            'start_time' => $request->start_time,
-            'end_time' => $request->end_time,
-            'location' => $request->location,
-            'status' => $request->status,
-            'banner' => $request->banner,
-        ]);
+        $data['slug'] = Str::slug($data['title']) . '-' . time();
         if ($request->hasFile('banner')) {
-            $path = $request->file('banner')->store('banners', 'public');
-            $event->banner = $path;
-            $event->save();
-        }
-        // Lưu loại vé
-        if ($request->tickettypes) {
-            foreach ($request->tickettypes as $tt) {
-                $event->ticketTypes()->create([
-                    'name'  => $tt['name'],
-                    'price' => $tt['price'],
-                    'stock' => $tt['stock'],
-                ]);
-            }
-        }
-        if ($request->seatmap_template_id) {
-            return redirect()->route('admin.templates.apply', [
-                'template' => $request->seatmap_template_id,
-                'event' => $event->id
-            ]);
+            $data['banner'] = $request->file('banner')->store('banners', 'public');
         }
 
+        Event::create($data);
 
-
-        return redirect()->route('admin.events.index')->with('success', 'Sự kiện đã được tạo thành công.');
+        return redirect()->route('admin.events.index')
+            ->with('success', 'Tạo sự kiện thành công');
     }
 
     /**
@@ -110,8 +79,7 @@ class EventAdminController extends Controller
      */
     public function edit(Event $event)
     {
-        $templates = SeatMapTemplate::all();
-        return view('admin.events.form', compact('event', 'templates'));;
+        return view('admin.events.form', compact('event'));
     }
 
 
@@ -125,7 +93,6 @@ class EventAdminController extends Controller
             'title',
             'slug',
             'description',
-            'has_seatmap',
             'capacity',
             'start_time',
             'end_time',
@@ -138,20 +105,6 @@ class EventAdminController extends Controller
             $event->banner = $path;
         }
         $event->save();
-
-        // Xóa vé cũ
-        $event->ticketTypes()->delete();
-
-        // Tạové mới
-        if ($request->tickettypes) {
-            foreach ($request->tickettypes as $tt) {
-                $event->ticketTypes()->create([
-                    'name'  => $tt['name'],
-                    'price' => $tt['price'],
-                    'stock' => $tt['stock'],
-                ]);
-            }
-        }
         return redirect()->route('admin.events.index')->with('success', 'Sự kiện đã được cập nhật thành công.');
     }
 
@@ -160,7 +113,9 @@ class EventAdminController extends Controller
      */
     public function destroy(Event $event)
     {
+        Seat::where('event_id', $event->id)->delete();
+        Section::where('event_id', $event->id)->delete();
         $event->delete();
-        return redirect()->route('admin.events.index')->with('success', 'Sự kiện đã được xóa thành công.');
+        return redirect()->route('admin.events.index')->with('success', 'Đã xoá sự kiện và seat map');
     }
 }

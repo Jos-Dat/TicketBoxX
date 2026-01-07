@@ -1,9 +1,7 @@
 <?php
-
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
 return new class extends Migration
 {
     /**
@@ -17,13 +15,12 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('event_id')->constrained()->cascadeOnDelete();
             $table->decimal('total_amount', 12, 2)->default(0);
-            $table->string('status')->default('pending'); // pending|paid|cancelled
+            $table->string('status')->default('pending'); 
             $table->string('payment_method')->nullable();
             $table->string('payment_reference')->nullable();
             $table->timestamps();
         });
     }
-
     /**
      * Reverse the migrations.
      */

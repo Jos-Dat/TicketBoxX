@@ -61,14 +61,14 @@
                     
                     <td class="text-right">
 
-                        <a href="{{ route('admin.tickettypes.index', $event->id) }}"
-                        class="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded mr-2">Loại vé</a>
 
                         <a href="{{ route('admin.events.edit', $event->id) }}"
                             class="px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white rounded mr-2">
                             Sửa
                         </a>
-                        <a href="{{ route('admin.seats.index', $event->id) }}" class="btn btn-primary btn-sm">Seat Map</a>
+                        <a href="{{ route('admin.seatmap.index', $event->id) }}" class="px-3 py-1 bg-blue-600 text-white rounded mr-2">
+                            Seat Map
+                        </a>
 
                         
 

@@ -32,8 +32,8 @@
             {{ $event->status }}
         </span>
     </p>
-        {{-- TICKET TYPES --}}
-    @if($event->ticketTypes->count() > 0)
+        
+    {{-- @if($event->sections->count() > 0)
     <div class="mt-8">
         <h3 class="text-xl font-bold mb-3">Các loại vé</h3>
 
@@ -46,23 +46,21 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach($event->ticketTypes as $tt)
+                @foreach($event->seats as $seat)
                 <tr class="border-b">
-                    <td class="p-3">{{ $tt->name }}</td>
-                    <td class="p-3">{{ number_format($tt->price) }}đ</td>
-                    <td class="p-3">{{ $tt->stock }}</td>
+                    <td class="p-3">{{ $seat->section->name }}</td>
+                    <td class="p-3">{{ number_format($seat->section->price) }}đ</td>
+                    <td class="p-3">{{ $seat->section->stock }}</td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
-    </div>
-    @else
+    </div> 
+     @else
     <p class="mt-6 text-gray-600 italic">Sự kiện này chưa có loại vé nào.</p>
-    @endif
-
-
+    @endif --}}
     <p class="mt-3 text-gray-700">
-        <strong>Số lượng vé:</strong> {{ $event->capacity }}
+        <strong>Sức chứa:</strong> {{ $event->capacity }}
     </p>
     
 
@@ -75,5 +73,6 @@
     </div>
 
 </div>
+
 
 @endsection

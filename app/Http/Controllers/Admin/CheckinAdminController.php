@@ -1,27 +1,16 @@
 <?php
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
-use Symfony\Component\HttpFoundation\Request;
 use App\Models\Ticket;
-
-use function Symfony\Component\Clock\now;
-
 class CheckinAdminController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
         $tickets = Ticket::with('order.event')
-            ->whereNotNull('checked_in_at')
-            ->orderBy('checked_in_at', 'desc')
+            ->where('is_checked_in', true)
+            ->orderByDesc('checked_in_at')
             ->paginate(20);
 
-        return view('admin.checkin.index', compact('tickets'));
-    }
-
-    public function xacnhanCheckin(Ticket $ticket)
-    {
-        $ticket -> update([ 'checked_in_at' => now()]);
-
-        return back()-> with('success', 'Checkin thành công.');
+        return view('staff.checkin', compact('tickets'));
     }
 }
